@@ -1,0 +1,57 @@
+@import "tailwindcss";
+
+@layer base {
+  html {
+    @apply scroll-smooth;
+  }
+
+  body {
+    @apply bg-[#F1F7F5] text-slate-900 antialiased;
+    font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+
+  ::selection {
+    @apply bg-teal-200 text-teal-950;
+  }
+}
+
+@layer components {
+  .clinical-page {
+    min-height: calc(100vh - 4rem);
+    background:
+      radial-gradient(ellipse at 10% 0%, rgba(204, 242, 231, 0.42), transparent 34rem),
+      linear-gradient(180deg, #f3f8f6 0%, #f8f8f5 100%);
+  }
+
+  .clinical-kicker {
+    @apply text-[10px] font-black uppercase tracking-[0.16em] text-teal-800;
+  }
+}
+
+@media print {
+  body {
+    background: white !important;
+  }
+
+  body * {
+    visibility: hidden !important;
+  }
+
+  .print-document,
+  .print-document * {
+    visibility: visible !important;
+  }
+
+  .print-document {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    padding: 1.5rem;
+    color: #0f172a;
+    background: white;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+}
