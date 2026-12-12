@@ -22,6 +22,7 @@ const visitSchema = new mongoose.Schema(
       targetDoctorId: { type: String, default: null },
       referredByDoctorId: { type: String, default: null },
       reason: { type: String, default: "" },
+      isEmergency: { type: Boolean, default: false },
       status: {
         type: String,
         enum: ["PENDING", "ENROLLED"],

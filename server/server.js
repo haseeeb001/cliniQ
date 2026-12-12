@@ -549,6 +549,7 @@ app.get("/api/patients/phone/:phone", async (req, res) => {
         targetDoctorId: visit.pendingReferral.targetDoctorId,
         referredByDoctorId: visit.pendingReferral.referredByDoctorId,
         reason: visit.pendingReferral.reason,
+        isEmergency: visit.pendingReferral.isEmergency,
         sourceVisitToken: visit.tokenNumber,
       }));
     res.json({ patient, visits, invoices, pendingReferrals });
@@ -1023,6 +1024,7 @@ app.post("/api/visits/:visitId/refer", async (req, res) => {
           ? sourceVisit.referredFromDoctorId
           : sourceVisit.doctorId,
         reason: referralNotes || "",
+        isEmergency: Boolean(isEmergency),
         status: "PENDING",
         enrolledVisitId: null,
       };

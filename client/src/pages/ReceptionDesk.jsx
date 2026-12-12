@@ -73,6 +73,7 @@ export default function ReceptionDesk() {
   const [lookupStatus, setLookupStatus] = useState("");
   const [issuedReceipt, setIssuedReceipt] = useState(null);
   const [pendingReferralVisitId, setPendingReferralVisitId] = useState("");
+  const [pendingReferralTargetId, setPendingReferralTargetId] = useState("");
   const [recallToken, setRecallToken] = useState("");
   const [recallFeedback, setRecallFeedback] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -110,8 +111,17 @@ export default function ReceptionDesk() {
   const onDutyDeptDoctors = deptDoctors.filter(isDoctorOnDuty);
 
   useEffect(() => {
-    if (!pendingReferralVisitId) setDoctorId("AUTO");
-  }, [department, doctors.length, pendingReferralVisitId]);
+    if (!pendingReferralVisitId) {
+      setDoctorId("AUTO");
+      return;
+    }
+
+    const referralDoctor = doctors.find((doctor) => doctor.doctorId === pendingReferralTargetId);
+    if (referralDoctor) {
+      setDepartment(referralDoctor.department);
+      setDoctorId(referralDoctor.doctorId);
+    }
+  }, [department, doctors.length, pendingReferralVisitId, pendingReferralTargetId]);
 
   const handlePhoneLookup = async () => {
     if (!phone.trim()) return;
@@ -128,19 +138,28 @@ export default function ReceptionDesk() {
       const pendingReferral = res.data.pendingReferrals?.[0];
       if (pendingReferral) {
         const targetDoctor = doctors.find((doctor) => doctor.doctorId === pendingReferral.targetDoctorId);
+        setPendingReferralVisitId(pendingReferral.sourceVisitId);
+        setPendingReferralTargetId(pendingReferral.targetDoctorId);
+        setIsEmergency(Boolean(pendingReferral.isEmergency));
         if (targetDoctor) {
           setDepartment(targetDoctor.department);
           setDoctorId(targetDoctor.doctorId);
-          setPendingReferralVisitId(pendingReferral.sourceVisitId);
         }
         setLookupStatus(
-          `Pending referral found — enrol for ${targetDoctor?.name || pendingReferral.targetDoctorId}`
+          `Pending referral found — enrol for ${targetDoctor?.name || pendingReferral.targetDoctorId}${
+            pendingReferral.isEmergency ? " · Doctor marked this referral emergency; you may change the priority below." : ""
+          }`
         );
       } else {
         setPendingReferralVisitId("");
+        setPendingReferralTargetId("");
+        setIsEmergency(false);
         setLookupStatus(`Returning Patient Found (${res.data.visits.length} prior visits)`);
       }
     } catch {
+      setPendingReferralVisitId("");
+      setPendingReferralTargetId("");
+      setIsEmergency(false);
       setLookupStatus("New Patient — fill details below");
     }
   };
@@ -198,6 +217,7 @@ export default function ReceptionDesk() {
       setSymptoms("");
       setIsEmergency(false);
       setPendingReferralVisitId("");
+      setPendingReferralTargetId("");
       setLookupStatus("");
       fetchDoctors();
     } catch (err) {
@@ -516,6 +536,7 @@ export default function ReceptionDesk() {
               <select
                 value={doctorId}
                 onChange={(e) => setDoctorId(e.target.value)}
+                disabled={Boolean(pendingReferralVisitId)}
                 className="w-full px-3 py-2 rounded-xl border border-stone-300 text-sm bg-white font-medium"
               >
                 <option value="AUTO">AUTO — Shortest Queue Assignment</option>
@@ -546,7 +567,9 @@ export default function ReceptionDesk() {
                 <AlertTriangle className="w-4 h-4" /> Emergency Case
               </span>
               <span className="text-xs text-slate-500">
-                ({numericAge >= 60 ? "Senior Exemption: ₹0 Extra" : "+20% Surcharge"})
+                ({pendingReferralVisitId && isEmergency
+                  ? "Doctor-recommended; untick to change to normal priority"
+                  : numericAge >= 60 ? "Senior Exemption: ₹0 Extra" : "+20% Surcharge"})
               </span>
             </label>
 
