@@ -170,7 +170,7 @@ async function requireApiAccess(req, res, next) {
   const path = req.path;
   const method = req.method;
   if (method === "GET" && path === "/auth/me") return next();
-  const doctorAction = path.match(/^\/doctors\/([^/]+)\/(call-next|status|handover)$/);
+  const doctorAction = path.match(/^\/doctors\/([^/]+)\/(call-next|status|handover|display-color)$/);
   const visitAction = path.match(/^\/visits\/([^/]+)\/(complete|refer|skip)$/);
   const patientHistoryAction = method === "GET" && path.match(/^\/patients\/([^/]+)\/history$/);
   const invoiceVisitAction = method === "GET" && path.match(/^\/invoices\/visit\/([^/]+)$/);
@@ -438,6 +438,27 @@ app.patch("/api/doctors/:doctorId/status", async (req, res) => {
   }
 });
 
+app.patch("/api/doctors/:doctorId/display-color", async (req, res) => {
+  try {
+    const { displayColor } = req.body;
+    if (typeof displayColor !== "string" || !/^#[0-9A-Fa-f]{6}$/.test(displayColor)) {
+      return res.status(400).json({ error: "Choose a valid 6-digit hex display color" });
+    }
+
+    const doctor = await Doctor.findOneAndUpdate(
+      { doctorId: req.params.doctorId },
+      { displayColor },
+      { new: true, runValidators: true }
+    );
+    if (!doctor) return res.status(404).json({ error: "Doctor or room not found" });
+
+    broadcastUpdate(`${doctor.name} live display color updated`);
+    res.json(doctor);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 app.patch("/api/doctors/:doctorId/roster", async (req, res) => {
   try {
     const { shiftStart, shiftEnd, workingDays, autoShiftSync } = req.body;
@@ -539,7 +560,19 @@ app.get("/api/patients/phone/:phone", async (req, res) => {
 
     const visits = await Visit.find({ patient: patient._id }).sort({ createdAt: -1 });
     const invoices = await Invoice.find({ patient: patient._id }).sort({ createdAt: -1 });
-    res.json({ patient, visits, invoices });
+    const pendingReferrals = visits
+      .filter((visit) =>
+        visit.pendingReferral?.targetDoctorId &&
+        visit.pendingReferral.status !== "ENROLLED"
+      )
+      .map((visit) => ({
+        sourceVisitId: visit._id,
+        targetDoctorId: visit.pendingReferral.targetDoctorId,
+        referredByDoctorId: visit.pendingReferral.referredByDoctorId,
+        reason: visit.pendingReferral.reason,
+        sourceVisitToken: visit.tokenNumber,
+      }));
+    res.json({ patient, visits, invoices, pendingReferrals });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -687,6 +720,7 @@ app.post("/api/visits/register", async (req, res) => {
       isEmergency,
       vitals,
       paymentMethod,
+      pendingReferralVisitId,
     } = req.body;
 
     // 1. Resolve Doctor (Shortest-Queue AUTO or manual selection)
@@ -742,15 +776,45 @@ app.post("/api/visits/register", async (req, res) => {
     const tokenNumber = await getNextTokenNumber();
 
     // 4. Create Visit Token
+    let sourceVisit = null;
+    if (pendingReferralVisitId) {
+      sourceVisit = await Visit.findById(pendingReferralVisitId).populate("patient");
+      if (
+        !sourceVisit ||
+        sourceVisit.patient._id.toString() !== patient._id.toString() ||
+        sourceVisit.pendingReferral?.targetDoctorId !== selectedDoctor.doctorId ||
+        sourceVisit.pendingReferral.status === "ENROLLED"
+      ) {
+        return res.status(400).json({
+          error: "Pending referral does not match this patient and selected service",
+        });
+      }
+    }
+
     const visit = await Visit.create({
       tokenNumber,
       patient: patient._id,
       doctorId: selectedDoctor.doctorId,
+      referredFromDoctorId: sourceVisit?.pendingReferral?.referredByDoctorId || null,
+      referralReason: sourceVisit?.pendingReferral?.reason || "",
       visitType: selectedDoctor.doctorId === "T1" ? "DIAGNOSTIC" : "CONSULTATION",
       priority,
       status: "WAITING",
-      vitals: vitals || {},
+      vitals: sourceVisit
+        ? {
+            bp: sourceVisit.vitals?.bp || "",
+            temperature: sourceVisit.vitals?.temperature || "",
+            weight: sourceVisit.vitals?.weight || "",
+            symptoms: sourceVisit.vitals?.symptoms || "",
+          }
+        : vitals || {},
     });
+
+    if (sourceVisit) {
+      sourceVisit.pendingReferral.status = "ENROLLED";
+      sourceVisit.pendingReferral.enrolledVisitId = visit._id;
+      await sourceVisit.save();
+    }
 
     // 5. Generate Itemized Invoice
     const invoiceNumber = await getNextInvoiceNumber();
@@ -968,6 +1032,33 @@ app.post("/api/visits/:visitId/refer", async (req, res) => {
     const targetDoctor = await Doctor.findOne({ doctorId: targetDoctorId });
     if (!targetDoctor) return res.status(404).json({ error: "Referral target not found" });
     const patient = sourceVisit.patient;
+
+    const requiresReceptionEnrolment =
+      targetDoctor.department === "X-Ray & Scanning" ||
+      sourceVisit.visitType === "DIAGNOSTIC";
+
+    if (requiresReceptionEnrolment) {
+      sourceVisit.pendingReferral = {
+        targetDoctorId: targetDoctor.doctorId,
+        referredByDoctorId: sourceVisit.visitType === "DIAGNOSTIC"
+          ? sourceVisit.referredFromDoctorId
+          : sourceVisit.doctorId,
+        reason: referralNotes || "",
+        status: "PENDING",
+        enrolledVisitId: null,
+      };
+      await sourceVisit.save();
+
+      broadcastUpdate(
+        `Referral recorded for ${patient.name}; reception enrolment required for ${targetDoctor.name}`
+      );
+      return res.status(201).json({
+        visit: await Visit.findById(sourceVisit._id).populate("patient"),
+        doctor: targetDoctor,
+        pendingEnrolment: true,
+        invoice: null,
+      });
+    }
 
     const priority = isEmergency ? "EMERGENCY" : patient.age >= 60 ? "SENIOR" : "NORMAL";
     const charges = calculateCharges(targetDoctor.baseFee, patient.age, Boolean(isEmergency));

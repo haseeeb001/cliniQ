@@ -9,6 +9,7 @@ const doctorSchema = new mongoose.Schema(
     roomNumber: { type: String, required: true },
     avgConsultMinutes: { type: Number, required: true },
     baseFee: { type: Number, required: true },
+    displayColor: { type: String, default: "#0f766e" },
     shiftStart: { type: String, default: "09:00" },
     shiftEnd: { type: String, default: "18:00" },
     workingDays: {

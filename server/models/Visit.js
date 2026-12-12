@@ -18,6 +18,21 @@ const visitSchema = new mongoose.Schema(
     doctorId: { type: String, required: true },
     referredFromDoctorId: { type: String, default: null },
     referralReason: { type: String, default: "" },
+    pendingReferral: {
+      targetDoctorId: { type: String, default: null },
+      referredByDoctorId: { type: String, default: null },
+      reason: { type: String, default: "" },
+      status: {
+        type: String,
+        enum: ["PENDING", "ENROLLED"],
+        default: "PENDING",
+      },
+      enrolledVisitId: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "Visit",
+        default: null,
+      },
+    },
     visitType: {
       type: String,
       enum: ["CONSULTATION", "DIAGNOSTIC"],

@@ -178,6 +178,7 @@ export default function DoctorWorkspace({ currentUser }) {
   const [handoverOpen, setHandoverOpen] = useState(false);
   const [handoverTargetId, setHandoverTargetId] = useState("");
   const [handoverSaving, setHandoverSaving] = useState(false);
+  const [displayColorSaving, setDisplayColorSaving] = useState(false);
 
   const selectedDoctorId = currentUser?.role === "ADMIN"
     ? adminSelectedDoctorId
@@ -266,6 +267,19 @@ export default function DoctorWorkspace({ currentUser }) {
     }
   };
 
+  const handleDisplayColorChange = async (displayColor) => {
+    if (!activeDoctor) return;
+    setDisplayColorSaving(true);
+    try {
+      await api.patch(`/doctors/${selectedDoctorId}/display-color`, { displayColor });
+      fetchDoctors();
+    } catch (error) {
+      alert(error.response?.data?.error || "Could not update the live display color");
+    } finally {
+      setDisplayColorSaving(false);
+    }
+  };
+
   const handleHandover = async () => {
     if (!activeDoctor || !handoverTargetId) return;
     setHandoverSaving(true);
@@ -351,7 +365,11 @@ export default function DoctorWorkspace({ currentUser }) {
         referralNotes,
       });
       const target = response.data.doctor;
-      setReferralMessage(`Referred to ${target.name} · Token #${response.data.visit.tokenNumber} · Invoice ₹${response.data.invoice.grandTotal}`);
+      setReferralMessage(
+        response.data.pendingEnrolment
+          ? `Referral recorded for ${target.name}. Patient must enrol at Reception before a token is issued.`
+          : `Referred to ${target.name} · Token #${response.data.visit.tokenNumber} · Invoice ₹${response.data.invoice.grandTotal}`
+      );
       setReferralNotes("");
       setUrgentReferral(false);
       fetchDoctors();
@@ -403,7 +421,11 @@ export default function DoctorWorkspace({ currentUser }) {
         referralNotes: `Diagnostic results ready${scanModality ? ` · ${scanModality}` : ""}`,
       });
       clearClinicalForm();
-      setReferralMessage(`Results returned to ordering doctor · Token #${response.data.visit.tokenNumber}`);
+      setReferralMessage(
+        response.data.pendingEnrolment
+          ? "Results recorded. Patient must enrol at Reception for the return visit token."
+          : `Results returned to ordering doctor · Token #${response.data.visit.tokenNumber}`
+      );
       fetchDoctors();
     } catch (error) {
       alert(error.response?.data?.error || "Could not return results to the ordering doctor");
@@ -502,6 +524,19 @@ export default function DoctorWorkspace({ currentUser }) {
             }`}>
               {effectiveStatus.replaceAll("_", " ")}
             </span>
+            {["DOCTOR", "TECHNICIAN"].includes(currentUser?.role) && (
+              <label className="flex items-center gap-2 rounded-xl border border-stone-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-700">
+                <span>Display color</span>
+                <input
+                  type="color"
+                  value={activeDoctor.displayColor || "#0f766e"}
+                  disabled={displayColorSaving}
+                  onChange={(event) => handleDisplayColorChange(event.target.value)}
+                  className="h-7 w-10 cursor-pointer border-0 bg-transparent p-0"
+                  aria-label="Live display color"
+                />
+              </label>
+            )}
             <button
               onClick={handleToggleBreak}
               className="rounded-xl border border-stone-300 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-stone-50"

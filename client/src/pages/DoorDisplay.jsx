@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { api, socket } from "../api";
 import { Tv, Radio } from "lucide-react";
 
-export default function DoorDisplay() {
+export default function DoorDisplay({ currentUser }) {
   const [doctors, setDoctors] = useState([]);
   const [lastEvent, setLastEvent] = useState("Live connection active");
 
@@ -50,16 +50,28 @@ export default function DoorDisplay() {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          {doctors.map((doc) => {
+          {(currentUser?.role === "DOCTOR" || currentUser?.role === "TECHNICIAN"
+            ? doctors.filter((doctor) => doctor.doctorId === currentUser.linkedDoctorId)
+            : doctors
+          ).map((doc) => {
             const effectiveStatus = doc.effectiveStatus || doc.status;
+            const displayColor = doc.displayColor || "#0f766e";
             return (
             <div
               key={doc.doctorId}
-              className="flex flex-col justify-between rounded-2xl border border-teal-900/80 bg-[#102c2e] p-5 shadow-xl shadow-black/15"
+              className="flex flex-col justify-between rounded-2xl border p-5 shadow-xl shadow-black/15"
+              style={{
+                borderColor: `${displayColor}99`,
+                backgroundColor: "#102c2e",
+                boxShadow: `0 18px 36px -18px ${displayColor}66`,
+              }}
             >
               <div className="flex items-start justify-between border-b border-teal-900/80 pb-3">
                 <div>
-                  <span className="text-xs font-black px-2.5 py-0.5 rounded bg-teal-600 text-white">
+                  <span
+                    className="text-xs font-black px-2.5 py-0.5 rounded text-white"
+                    style={{ backgroundColor: displayColor }}
+                  >
                     {doc.roomNumber} • {doc.doctorId}
                   </span>
                   <h2 className="text-lg font-bold text-white mt-2">{doc.name}</h2>

@@ -72,6 +72,7 @@ export default function ReceptionDesk() {
   // Lookup, Receipt & Recall States
   const [lookupStatus, setLookupStatus] = useState("");
   const [issuedReceipt, setIssuedReceipt] = useState(null);
+  const [pendingReferralVisitId, setPendingReferralVisitId] = useState("");
   const [recallToken, setRecallToken] = useState("");
   const [recallFeedback, setRecallFeedback] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -109,8 +110,8 @@ export default function ReceptionDesk() {
   const onDutyDeptDoctors = deptDoctors.filter(isDoctorOnDuty);
 
   useEffect(() => {
-    setDoctorId("AUTO");
-  }, [department, doctors.length]);
+    if (!pendingReferralVisitId) setDoctorId("AUTO");
+  }, [department, doctors.length, pendingReferralVisitId]);
 
   const handlePhoneLookup = async () => {
     if (!phone.trim()) return;
@@ -124,7 +125,21 @@ export default function ReceptionDesk() {
       setBloodGroup(p.bloodGroup || "Unknown");
       setAllergies((p.allergies || []).join(", "));
       setChronicConditions((p.chronicConditions || []).join(", "));
-      setLookupStatus(`Returning Patient Found (${res.data.visits.length} prior visits)`);
+      const pendingReferral = res.data.pendingReferrals?.[0];
+      if (pendingReferral) {
+        const targetDoctor = doctors.find((doctor) => doctor.doctorId === pendingReferral.targetDoctorId);
+        if (targetDoctor) {
+          setDepartment(targetDoctor.department);
+          setDoctorId(targetDoctor.doctorId);
+          setPendingReferralVisitId(pendingReferral.sourceVisitId);
+        }
+        setLookupStatus(
+          `Pending referral found — enrol for ${targetDoctor?.name || pendingReferral.targetDoctorId}`
+        );
+      } else {
+        setPendingReferralVisitId("");
+        setLookupStatus(`Returning Patient Found (${res.data.visits.length} prior visits)`);
+      }
     } catch {
       setLookupStatus("New Patient — fill details below");
     }
@@ -169,6 +184,7 @@ export default function ReceptionDesk() {
         doctorId,
         isEmergency,
         paymentMethod,
+        pendingReferralVisitId: pendingReferralVisitId || undefined,
         vitals: { bp, temperature, weight, symptoms },
       });
 
@@ -181,6 +197,7 @@ export default function ReceptionDesk() {
       setWeight("");
       setSymptoms("");
       setIsEmergency(false);
+      setPendingReferralVisitId("");
       setLookupStatus("");
       fetchDoctors();
     } catch (err) {

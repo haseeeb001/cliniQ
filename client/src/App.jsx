@@ -187,7 +187,7 @@ export default function App() {
         {visibleTab === "reception" && <ReceptionDesk />}
         {visibleTab === "directory" && <PatientDirectory />}
         {visibleTab === "doctor" && <DoctorWorkspace currentUser={currentUser} />}
-        {visibleTab === "display" && <DoorDisplay />}
+        {visibleTab === "display" && <DoorDisplay currentUser={currentUser} />}
         {visibleTab === "tracker" && <PatientTracker />}
         {visibleTab === "analytics" && <AdminAnalytics />}
       </main>
