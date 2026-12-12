@@ -170,7 +170,7 @@ async function requireApiAccess(req, res, next) {
   const path = req.path;
   const method = req.method;
   if (method === "GET" && path === "/auth/me") return next();
-  const doctorAction = path.match(/^\/doctors\/([^/]+)\/(call-next|status|handover|display-color)$/);
+  const doctorAction = path.match(/^\/doctors\/([^/]+)\/(call-next|status|handover)$/);
   const visitAction = path.match(/^\/visits\/([^/]+)\/(complete|refer|skip)$/);
   const patientHistoryAction = method === "GET" && path.match(/^\/patients\/([^/]+)\/history$/);
   const invoiceVisitAction = method === "GET" && path.match(/^\/invoices\/visit\/([^/]+)$/);
@@ -432,27 +432,6 @@ app.patch("/api/doctors/:doctorId/status", async (req, res) => {
       { new: true }
     );
     broadcastUpdate(`${doctor.name} status changed to ${status}`);
-    res.json(doctor);
-  } catch (err) {
-    res.status(500).json({ error: err.message });
-  }
-});
-
-app.patch("/api/doctors/:doctorId/display-color", async (req, res) => {
-  try {
-    const { displayColor } = req.body;
-    if (typeof displayColor !== "string" || !/^#[0-9A-Fa-f]{6}$/.test(displayColor)) {
-      return res.status(400).json({ error: "Choose a valid 6-digit hex display color" });
-    }
-
-    const doctor = await Doctor.findOneAndUpdate(
-      { doctorId: req.params.doctorId },
-      { displayColor },
-      { new: true, runValidators: true }
-    );
-    if (!doctor) return res.status(404).json({ error: "Doctor or room not found" });
-
-    broadcastUpdate(`${doctor.name} live display color updated`);
     res.json(doctor);
   } catch (err) {
     res.status(500).json({ error: err.message });

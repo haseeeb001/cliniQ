@@ -178,7 +178,6 @@ export default function DoctorWorkspace({ currentUser }) {
   const [handoverOpen, setHandoverOpen] = useState(false);
   const [handoverTargetId, setHandoverTargetId] = useState("");
   const [handoverSaving, setHandoverSaving] = useState(false);
-  const [displayColorSaving, setDisplayColorSaving] = useState(false);
 
   const selectedDoctorId = currentUser?.role === "ADMIN"
     ? adminSelectedDoctorId
@@ -264,19 +263,6 @@ export default function DoctorWorkspace({ currentUser }) {
       fetchDoctors();
     } catch (error) {
       alert(error.response?.data?.error || "Could not update room status");
-    }
-  };
-
-  const handleDisplayColorChange = async (displayColor) => {
-    if (!activeDoctor) return;
-    setDisplayColorSaving(true);
-    try {
-      await api.patch(`/doctors/${selectedDoctorId}/display-color`, { displayColor });
-      fetchDoctors();
-    } catch (error) {
-      alert(error.response?.data?.error || "Could not update the live display color");
-    } finally {
-      setDisplayColorSaving(false);
     }
   };
 
@@ -524,19 +510,6 @@ export default function DoctorWorkspace({ currentUser }) {
             }`}>
               {effectiveStatus.replaceAll("_", " ")}
             </span>
-            {["DOCTOR", "TECHNICIAN"].includes(currentUser?.role) && (
-              <label className="flex items-center gap-2 rounded-xl border border-stone-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-700">
-                <span>Display color</span>
-                <input
-                  type="color"
-                  value={activeDoctor.displayColor || "#0f766e"}
-                  disabled={displayColorSaving}
-                  onChange={(event) => handleDisplayColorChange(event.target.value)}
-                  className="h-7 w-10 cursor-pointer border-0 bg-transparent p-0"
-                  aria-label="Live display color"
-                />
-              </label>
-            )}
             <button
               onClick={handleToggleBreak}
               className="rounded-xl border border-stone-300 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-stone-50"

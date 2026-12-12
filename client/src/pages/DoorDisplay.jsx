@@ -55,23 +55,14 @@ export default function DoorDisplay({ currentUser }) {
             : doctors
           ).map((doc) => {
             const effectiveStatus = doc.effectiveStatus || doc.status;
-            const displayColor = doc.displayColor || "#0f766e";
             return (
             <div
               key={doc.doctorId}
-              className="flex flex-col justify-between rounded-2xl border p-5 shadow-xl shadow-black/15"
-              style={{
-                borderColor: `${displayColor}99`,
-                backgroundColor: "#102c2e",
-                boxShadow: `0 18px 36px -18px ${displayColor}66`,
-              }}
+              className="flex flex-col justify-between rounded-2xl border border-teal-900/80 bg-[#102c2e] p-5 shadow-xl shadow-black/15"
             >
               <div className="flex items-start justify-between border-b border-teal-900/80 pb-3">
                 <div>
-                  <span
-                    className="text-xs font-black px-2.5 py-0.5 rounded text-white"
-                    style={{ backgroundColor: displayColor }}
-                  >
+                  <span className="text-xs font-black px-2.5 py-0.5 rounded bg-teal-600 text-white">
                     {doc.roomNumber} • {doc.doctorId}
                   </span>
                   <h2 className="text-lg font-bold text-white mt-2">{doc.name}</h2>
